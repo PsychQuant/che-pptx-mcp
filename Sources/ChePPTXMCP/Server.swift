@@ -1695,8 +1695,10 @@ class PPTXMCPServer {
         return scan
     }
 
-    /// 每個符合的形狀一行：`Slide <投影片索引>, Shape id=<id> "<名稱>": "<文字前 100 字>"`。
-    /// 群組內的形狀在冒號前多一段 `(in Group id=<id> "<名稱>" > …)`，最外層群組在前。
+    /// 每個符合的形狀一行：`Slide <投影片索引>, Shape id=<id> "<名稱>": "<文字前 100 字>"`；
+    /// 每個符合的表格儲存格一行：`Slide <投影片索引>, GraphicFrame id=<id> "<名稱>"
+    /// row=<列> col=<欄>: "<文字前 100 字>"`（列、欄索引與 `update_cell` 相同，從 0 起算）。
+    /// 群組內的元素在冒號前多一段 `(in Group id=<id> "<名稱>" > …)`，最外層群組在前。
     /// 有未建模元素的投影片在所有結果（或 `No matches found`）之後各加一行「注意：…」，
     /// 因為那些元素裡的文字沒有被搜尋，「找不到」不等於「沒有」（#13）。
     private func searchText(args: [String: Value]) throws -> String {
@@ -1711,13 +1713,25 @@ class PPTXMCPServer {
         for (si, slide) in pres.slides.enumerated() {
             let scan = Self.scanText(in: slide)
             for carrier in scan.carriers {
-                guard case .shape(let shape) = carrier.content else { continue }
-                let text = shape.textBody?.getText() ?? ""
-                if text.lowercased().contains(lowerQuery) {
-                    let context = text.prefix(100)
-                    let path = carrier.groups.map { "Group id=\($0.id) \"\($0.name)\"" }.joined(separator: " > ")
-                    let location = path.isEmpty ? "" : " (in \(path))"
-                    results.append("Slide \(si), Shape id=\(shape.id) \"\(shape.name)\"\(location): \"\(context)\"")
+                let path = carrier.groups.map { "Group id=\($0.id) \"\($0.name)\"" }.joined(separator: " > ")
+                let location = path.isEmpty ? "" : " (in \(path))"
+                switch carrier.content {
+                case .shape(let shape):
+                    let text = shape.textBody?.getText() ?? ""
+                    if text.lowercased().contains(lowerQuery) {
+                        let context = text.prefix(100)
+                        results.append("Slide \(si), Shape id=\(shape.id) \"\(shape.name)\"\(location): \"\(context)\"")
+                    }
+                case .table(let frame, let table):
+                    for (ri, row) in table.rows.enumerated() {
+                        for (ci, cell) in row.cells.enumerated() {
+                            let text = cell.getText()
+                            if text.lowercased().contains(lowerQuery) {
+                                let context = text.prefix(100)
+                                results.append("Slide \(si), GraphicFrame id=\(frame.id) \"\(frame.name)\" row=\(ri) col=\(ci)\(location): \"\(context)\"")
+                            }
+                        }
+                    }
                 }
             }
             if !scan.rawElements.isEmpty {

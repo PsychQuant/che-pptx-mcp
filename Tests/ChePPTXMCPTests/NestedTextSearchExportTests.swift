@@ -15,6 +15,7 @@ import PPTXSwift
 /// 2. 群組內（含巢狀群組）的文字依文件順序被搜尋與匯出，搜尋結果指名所屬群組。
 /// 3. 有 `.raw` 元素的投影片，兩個工具都註明「有 N 個未建模元素，其中文字未搜尋／
 ///    未匯出」。
+/// 4. `search_text` 也搜尋表格儲存格（頂層與群組內），結果指名列與欄。
 ///
 /// 連接線（`.connector`）：pptx-swift 0.6.0 的 `Connector` 沒有文字欄位（ECMA-376
 /// 的 `CT_Connector` 也沒有 `txBody`），所以沒有「連接線上的文字」可以搜尋；這裡
@@ -125,6 +126,41 @@ struct NestedTextSearchExportTests {
             line.split(separator: " ").first { $0.hasPrefix("id=") }.map(String.init) ?? ""
         }
         #expect(ids == ["id=2", "id=11", "id=21", "id=3"], "\(hits)")
+    }
+
+    // MARK: - Scenario: search_text 搜尋表格儲存格
+
+    /// 表格是模型裡另一種帶文字的元素（`TableCell.textBody`）；`export_markdown` 一直
+    /// 有匯出，`search_text` 卻不搜尋，「找不到」同樣是錯誤的否定。
+    @Test func `search_text finds text in a table cell and names the cell`() throws {
+        install("table-search", [Slide(elements: [
+            Self.textShape(2, "Title 1", "Budget review", placeholder: .title),
+            Self.table(4, "Table 3", [["Item", "Owner"], ["Budget", "Ann"]]),
+            Self.textShape(5, "TextBox 4", "No money here"),
+        ])])
+        let hits = try call("search_text", ["doc_id": .string("table-search"), "query": .string("budget")])
+        #expect(hits == """
+        Slide 0, Shape id=2 "Title 1": "Budget review"
+        Slide 0, GraphicFrame id=4 "Table 3" row=1 col=0: "Budget"
+        """)
+
+        // 回報的 row／col 可以直接交給 update_cell。
+        _ = try call("update_cell", [
+            "doc_id": .string("table-search"), "slide_index": .int(0), "shape_id": .int(4),
+            "row": .int(1), "col": .int(0), "text": .string("Spend"),
+        ])
+        let after = try call("search_text", ["doc_id": .string("table-search"), "query": .string("spend")])
+        #expect(after == "Slide 0, GraphicFrame id=4 \"Table 3\" row=1 col=0: \"Spend\"")
+    }
+
+    @Test func `search_text finds text in a table that sits inside a group`() throws {
+        install("group-table-search", [Slide(elements: [
+            .group(GroupShape(id: 10, name: "Group 9", elements: [
+                Self.table(11, "Table 10", [["Item", "Cost"], ["Rent", "100"]]),
+            ])),
+        ])])
+        let hits = try call("search_text", ["doc_id": .string("group-table-search"), "query": .string("rent")])
+        #expect(hits == "Slide 0, GraphicFrame id=11 \"Table 10\" row=1 col=0 (in Group id=10 \"Group 9\"): \"Rent\"")
     }
 
     // MARK: - Scenario: 連接線
