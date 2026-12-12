@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- `search_text` 與 `export_markdown` 不再只看投影片頂層的形狀（#13）：群組（可巢狀）內的形狀文字現在搜得到、也會匯出，群組內的表格會匯出；`search_text` 也會搜尋表格儲存格的文字。`search_text` 的結果行格式不變，群組內的形狀在冒號前多一段 `(in Group id=10 "Group 9" > …)`（最外層群組在前），表格儲存格以 `GraphicFrame id=4 "Table 3" row=1 col=0` 表示（索引與 `update_cell` 相同）。只有頂層形狀的投影片，兩個工具的輸出與之前相同。
+- 投影片上有未建模元素（`.raw`，例如 `mc:AlternateContent` 包的方程式形狀）時，`search_text` 在結果（或 `No matches found`）之後加一行「注意：Slide N 有 M 個未建模元素（id=…），其中文字未搜尋…」，`export_markdown` 在該投影片的表格之後加一行註記（#13）。這些元素裡的文字本身仍然不搜尋、不匯出；之前 `No matches found` 會被讀成「投影片上沒有這段文字」。連接線沒有變化：pptx-swift 0.6.0 的 `Connector` 沒有文字欄位。
+
 ## [0.5.0] - 2026-09-25
 
 ### Added
