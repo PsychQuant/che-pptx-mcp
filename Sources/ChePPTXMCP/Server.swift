@@ -1631,6 +1631,76 @@ class PPTXMCPServer {
 
     // MARK: - Search & Export
 
+    /// 帶文字的元素在投影片上的位置：`groups` 是它所屬的群組，最外層在前；頂層元素
+    /// 為空陣列。
+    private struct TextCarrier {
+        enum Content {
+            case shape(Shape)
+            /// 有表格的 `GraphicFrame`。
+            case table(GraphicFrame, DrawingTable)
+        }
+        var content: Content
+        var groups: [(id: Int, name: String)]
+    }
+
+    /// 一張投影片裡 `search_text`／`export_markdown` 讀得到文字的元素，以及讀不到的
+    /// 未建模元素（#13）。
+    private struct SlideTextScan {
+        /// 依文件順序（深度優先：群組的子元素排在群組所在的位置）。
+        var carriers: [TextCarrier] = []
+        /// `.raw` 元素（含群組內的）：原始 XML 原樣保留，裡面的文字不讀取。
+        var rawElements: [RawSlideElement] = []
+
+        /// 給呼叫端看的未建模元素摘要，例如「2 個未建模元素（id=7,9）」；元素都沒有
+        /// `cNvPr/@id` 時不列 id。
+        var rawSummary: String {
+            let ids = rawElements.flatMap(\.elementIds).map(String.init).joined(separator: ",")
+            return "\(rawElements.count) 個未建模元素" + (ids.isEmpty ? "" : "（id=\(ids)）")
+        }
+    }
+
+    /// 走訪 `elements` 與其中所有群組（可巢狀），收集帶文字的元素與未建模元素。
+    ///
+    /// 刻意對 `SlideElement` 做 exhaustive switch、不寫 `default:`：pptx-swift 新增
+    /// case 時要在這裡決定它的文字怎麼處理，而不是安靜地漏掉（#13 就是 `.group`／
+    /// `.raw` 被 `if case .shape` 漏掉）。
+    private static func scanText(in elements: [SlideElement],
+                                 groups: [(id: Int, name: String)] = [],
+                                 into scan: inout SlideTextScan) {
+        for element in elements {
+            switch element {
+            case .shape(let shape):
+                scan.carriers.append(TextCarrier(content: .shape(shape), groups: groups))
+            case .graphicFrame(let frame):
+                if let table = frame.table {
+                    scan.carriers.append(TextCarrier(content: .table(frame, table), groups: groups))
+                }
+            case .group(let group):
+                scanText(in: group.elements, groups: groups + [(id: group.id, name: group.name)], into: &scan)
+            case .raw(let raw):
+                scan.rawElements.append(raw)
+            case .picture:
+                continue
+            case .connector:
+                // pptx-swift 0.6.0 的 `Connector` 沒有文字欄位（`CT_Connector` 也沒有
+                // `txBody`），沒有文字可讀。
+                continue
+            }
+        }
+    }
+
+    private static func scanText(in slide: Slide) -> SlideTextScan {
+        var scan = SlideTextScan()
+        scanText(in: slide.elements, into: &scan)
+        return scan
+    }
+
+    /// 每個符合的形狀一行：`Slide <投影片索引>, Shape id=<id> "<名稱>": "<文字前 100 字>"`；
+    /// 每個符合的表格儲存格一行：`Slide <投影片索引>, GraphicFrame id=<id> "<名稱>"
+    /// row=<列> col=<欄>: "<文字前 100 字>"`（列、欄索引與 `update_cell` 相同，從 0 起算）。
+    /// 群組內的元素在冒號前多一段 `(in Group id=<id> "<名稱>" > …)`，最外層群組在前。
+    /// 有未建模元素的投影片在所有結果（或 `No matches found`）之後各加一行「注意：…」，
+    /// 因為那些元素裡的文字沒有被搜尋，「找不到」不等於「沒有」（#13）。
     private func searchText(args: [String: Value]) throws -> String {
         let (pres, _) = try resolvePresentation(args: args)
         guard let query = args["query"]?.stringValue else {
@@ -1639,55 +1709,80 @@ class PPTXMCPServer {
         let lowerQuery = query.lowercased()
 
         var results: [String] = []
+        var notes: [String] = []
         for (si, slide) in pres.slides.enumerated() {
-            for element in slide.elements {
-                if case .shape(let shape) = element {
+            let scan = Self.scanText(in: slide)
+            for carrier in scan.carriers {
+                let path = carrier.groups.map { "Group id=\($0.id) \"\($0.name)\"" }.joined(separator: " > ")
+                let location = path.isEmpty ? "" : " (in \(path))"
+                switch carrier.content {
+                case .shape(let shape):
                     let text = shape.textBody?.getText() ?? ""
                     if text.lowercased().contains(lowerQuery) {
                         let context = text.prefix(100)
-                        results.append("Slide \(si), Shape id=\(shape.id) \"\(shape.name)\": \"\(context)\"")
+                        results.append("Slide \(si), Shape id=\(shape.id) \"\(shape.name)\"\(location): \"\(context)\"")
+                    }
+                case .table(let frame, let table):
+                    for (ri, row) in table.rows.enumerated() {
+                        for (ci, cell) in row.cells.enumerated() {
+                            let text = cell.getText()
+                            if text.lowercased().contains(lowerQuery) {
+                                let context = text.prefix(100)
+                                results.append("Slide \(si), GraphicFrame id=\(frame.id) \"\(frame.name)\" row=\(ri) col=\(ci)\(location): \"\(context)\"")
+                            }
+                        }
                     }
                 }
             }
+            if !scan.rawElements.isEmpty {
+                notes.append("注意：Slide \(si) 有 \(scan.rawSummary)，其中文字未搜尋；未列出不代表該投影片沒有這段文字")
+            }
         }
-        return results.isEmpty ? "No matches found" : results.joined(separator: "\n")
+        return ((results.isEmpty ? ["No matches found"] : results) + notes).joined(separator: "\n")
     }
 
+    /// 每張投影片依序輸出：形狀文字（標題／副標題 placeholder 轉成 `#`／`##`）、表格、
+    /// 未建模元素的註記、備忘稿。群組內的形狀與表格依文件順序排在群組所在的位置，
+    /// 不另外標示群組（#13）。
     private func exportMarkdown(args: [String: Value]) throws -> String {
         let (pres, _) = try resolvePresentation(args: args)
 
         var md = ""
         for (si, slide) in pres.slides.enumerated() {
             if si > 0 { md += "\n---\n\n" }
+            let scan = Self.scanText(in: slide)
 
             // Title placeholder → heading
-            for element in slide.elements {
-                if case .shape(let shape) = element {
-                    let text = shape.textBody?.getText() ?? ""
-                    guard !text.isEmpty else { continue }
+            for carrier in scan.carriers {
+                guard case .shape(let shape) = carrier.content else { continue }
+                let text = shape.textBody?.getText() ?? ""
+                guard !text.isEmpty else { continue }
 
-                    if shape.placeholder == .title || shape.placeholder == .centerTitle {
-                        md += "# \(text)\n\n"
-                    } else if shape.placeholder == .subtitle {
-                        md += "## \(text)\n\n"
-                    } else {
-                        md += "\(text)\n\n"
-                    }
+                if shape.placeholder == .title || shape.placeholder == .centerTitle {
+                    md += "# \(text)\n\n"
+                } else if shape.placeholder == .subtitle {
+                    md += "## \(text)\n\n"
+                } else {
+                    md += "\(text)\n\n"
                 }
             }
 
             // Tables
-            for frame in slide.tables {
-                if let table = frame.table {
-                    for (ri, row) in table.rows.enumerated() {
-                        let cells = row.cells.map { $0.getText() }
-                        md += "| \(cells.joined(separator: " | ")) |\n"
-                        if ri == 0 {
-                            md += "| \(cells.map { _ in "---" }.joined(separator: " | ")) |\n"
-                        }
+            for carrier in scan.carriers {
+                guard case .table(_, let table) = carrier.content else { continue }
+                for (ri, row) in table.rows.enumerated() {
+                    let cells = row.cells.map { $0.getText() }
+                    md += "| \(cells.joined(separator: " | ")) |\n"
+                    if ri == 0 {
+                        md += "| \(cells.map { _ in "---" }.joined(separator: " | ")) |\n"
                     }
-                    md += "\n"
                 }
+                md += "\n"
+            }
+
+            // 未建模元素：文字讀不到，至少讓讀者知道這張投影片不只有上面這些內容。
+            if !scan.rawElements.isEmpty {
+                md += "> **注意：** 此投影片有 \(scan.rawSummary)，其中文字未匯出\n\n"
             }
 
             // Notes
