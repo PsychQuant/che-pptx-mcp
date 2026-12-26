@@ -1,18 +1,19 @@
 import Foundation
 import ImageIO
-import MCP
+import CheMCPKit
 import PPTXSwift
 import UniformTypeIdentifiers
 
 /// PowerPoint MCP Server
-class PPTXMCPServer {
+/// On the main actor, so that tools run one at a time: they change the documents that it holds.
+@MainActor
+final class PPTXMCPServer {
     /// Single source of truth for the server's self-reported version.
     /// MUST equal the release tag (scripts/release.sh enforces this — #1,
     /// aligned with che-pdf-mcp#3 convention). Bump when releasing.
     static let serverVersion = "0.5.0"
 
     private let server: Server
-    private let transport: StdioTransport
 
     /// 目前開啟的簡報 (doc_id -> Presentation)
     private(set) var openPresentations: [String: Presentation] = [:]
@@ -57,13 +58,12 @@ class PPTXMCPServer {
             instructions: Self.serverInstructions,
             capabilities: .init(tools: .init())
         )
-        self.transport = StdioTransport()
         await registerToolHandlers()
     }
 
-    func run() async throws {
-        try await server.start(transport: transport)
-        await server.waitUntilCompleted()
+    /// Serves standard input and output until the input ends, and then ends the process.
+    func run() async -> Never {
+        await StdioServer.run(server)
     }
 
     // MARK: - Session Management
@@ -135,11 +135,11 @@ class PPTXMCPServer {
     private func registerToolHandlers() async {
         let tools = allTools
 
-        await server.withMethodHandler(ListTools.self) { [tools] _ in
+        await server.setHandler(for: ListTools.self) { [tools] _, _ in
             ListTools.Result(tools: tools)
         }
 
-        await server.withMethodHandler(CallTool.self) { [weak self] params in
+        await server.setHandler(for: CallTool.self) { [weak self] params, _ in
             guard let self else {
                 return CallTool.Result(content: [.text("Server unavailable")], isError: true)
             }
@@ -1470,7 +1470,6 @@ class PPTXMCPServer {
         case .bool: return "布林值"
         case .int, .double: return "數值"
         case .string: return "字串"
-        case .data: return "二進位資料"
         case .array: return "陣列"
         case .object: return "物件"
         }

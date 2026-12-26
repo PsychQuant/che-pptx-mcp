@@ -3,7 +3,7 @@ import Foundation
 import CoreGraphics
 import ImageIO
 import UniformTypeIdentifiers
-import MCP
+import CheMCPKit
 import PPTXSwift
 @testable import ChePPTXMCP
 
@@ -12,7 +12,7 @@ import PPTXSwift
 /// Covers spec `pptx-mcp-server` Requirement "Centimeter-denominated geometry
 /// tools": every Scenario is exercised through the same dispatch the MCP
 /// `tools/call` handler uses (`executeToolTask`).
-final class GeometryToolsTests: XCTestCase {
+@MainActor final class GeometryToolsTests: XCTestCase {
 
     private var server: PPTXMCPServer!
     private let docId = "geo"

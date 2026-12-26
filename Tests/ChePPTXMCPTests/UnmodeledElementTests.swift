@@ -1,6 +1,6 @@
 import Testing
 import Foundation
-import MCP
+import CheMCPKit
 import PPTXSwift
 @testable import ChePPTXMCP
 
@@ -15,7 +15,7 @@ import PPTXSwift
 /// file covers both: the id allocator now looks through `.connector`/`.raw`
 /// via `Slide.allElementIds`, and the read tools that list a slide's
 /// elements describe them instead of silently omitting them.
-struct UnmodeledElementTests {
+@MainActor struct UnmodeledElementTests {
     let server: PPTXMCPServer
 
     init() async throws {

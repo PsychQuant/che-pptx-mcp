@@ -1,5 +1,5 @@
 import Foundation
-import MCP
+import CheMCPKit
 
 let server = await PPTXMCPServer()
-try await server.run()
+await server.run()

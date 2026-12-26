@@ -1,6 +1,6 @@
 import Testing
 import Foundation
-import MCP
+import CheMCPKit
 import PPTXSwift
 @testable import ChePPTXMCP
 
@@ -18,7 +18,7 @@ import PPTXSwift
 /// `false` instead of being rejected. `autosave: "false"` and
 /// `autosave: "no thanks"` both quietly behaved like `autosave: false` with
 /// no error at all.
-struct BooleanParameterTests {
+@MainActor struct BooleanParameterTests {
     let server: PPTXMCPServer
 
     init() async throws {
@@ -57,7 +57,7 @@ struct BooleanParameterTests {
         }
     }
 
-    static let booleanParameters: [(tool: String, key: String)] = [
+    nonisolated static let booleanParameters: [(tool: String, key: String)] = [
         ("create_presentation", "autosave"),
         ("open_presentation", "autosave"),
     ]
@@ -155,7 +155,7 @@ struct BooleanParameterTests {
     /// `true`; every other string — `.string("false")` included — became
     /// `false`. Numbers and other JSON types fell through to `nil`
     /// (→ the caller's default), not an error.
-    static let nonBooleanValues: [Value] = [
+    nonisolated static let nonBooleanValues: [Value] = [
         .string("true"), .string("false"), .string("1"), .string("0"), .string("yes"), .string(""),
         .int(1), .int(0), .double(1.0), .array([]), .object([:]),
     ]

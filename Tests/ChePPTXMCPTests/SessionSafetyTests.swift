@@ -1,12 +1,12 @@
 import Testing
 import Foundation
-import MCP
+import CheMCPKit
 import PPTXSwift
 @testable import ChePPTXMCP
 
 /// Content-loss paths found by the cross-model review of PsychQuant/macdoc#90
 /// follow-ups (che-pptx-mcp round 2, HIGH 1 and 2). Both predate the branch.
-struct SessionSafetyTests {
+@MainActor struct SessionSafetyTests {
     let server: PPTXMCPServer
 
     init() async throws {
