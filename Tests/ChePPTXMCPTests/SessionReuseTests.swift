@@ -1,12 +1,12 @@
 import XCTest
 import Foundation
-import MCP
+import CheMCPKit
 import PPTXSwift
 @testable import ChePPTXMCP
 
 /// #8：`create_presentation`／`open_presentation` 重用 `doc_id` 時，不得蓋掉還沒存檔的 session。
 /// 乾淨的 session 維持可替換，既有的「重新開啟同一個 doc_id」用法不受影響。
-final class SessionReuseTests: XCTestCase {
+@MainActor final class SessionReuseTests: XCTestCase {
 
     private var server: PPTXMCPServer!
     private let docId = "reuse"

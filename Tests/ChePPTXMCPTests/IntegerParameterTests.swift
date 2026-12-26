@@ -3,7 +3,7 @@ import Foundation
 import CoreGraphics
 import ImageIO
 import UniformTypeIdentifiers
-import MCP
+import CheMCPKit
 import PPTXSwift
 @testable import ChePPTXMCP
 
@@ -12,9 +12,9 @@ import PPTXSwift
 /// before it is used, and an invalid value comes back as an `isError`
 /// result instead of trapping the server. One rule for every tool: the
 /// strict typing the v0.2.0 geometry tools introduced.
-struct IntegerParameterTests {
+@MainActor struct IntegerParameterTests {
     let server: PPTXMCPServer
-    static let docId = "ints"
+    nonisolated static let docId = "ints"
 
     /// Two slides; slide 0 holds a text shape (id 2), a 2 × 2 table (id 3)
     /// and a picture (id 4).
@@ -43,10 +43,10 @@ struct IntegerParameterTests {
 
     // MARK: - A valid call for every tool that takes an integer
 
-    static let pngBase64: String = (try? png().base64EncodedString()) ?? ""
+    nonisolated static let pngBase64: String = (try? png().base64EncodedString()) ?? ""
 
     /// Arguments (besides `doc_id`) that succeed on the fixture session.
-    static let validCalls: [String: [String: Value]] = [
+    nonisolated static let validCalls: [String: [String: Value]] = [
         "get_slide_text": ["slide_index": .int(0)],
         "get_slide_shapes": ["slide_index": .int(0)],
         "get_shape_text": ["slide_index": .int(0), "shape_id": .int(2)],
@@ -82,13 +82,13 @@ struct IntegerParameterTests {
     ]
 
     /// Every `(tool, integer parameter)` pair in `validCalls`.
-    static let integerParameters: [(tool: String, key: String)] = validCalls
+    nonisolated static let integerParameters: [(tool: String, key: String)] = validCalls
         .flatMap { tool, args in args.compactMap { key, value in
             if case .int = value { return (tool, key) } else { return nil }
         } }
         .sorted { ($0.tool, $0.key) < ($1.tool, $1.key) }
 
-    static let slideIndexTools: [String] = validCalls.keys.filter { validCalls[$0]?["slide_index"] != nil }.sorted()
+    nonisolated static let slideIndexTools: [String] = validCalls.keys.filter { validCalls[$0]?["slide_index"] != nil }.sorted()
 
     // MARK: - Helpers
 
@@ -111,7 +111,7 @@ struct IntegerParameterTests {
         return out + "\ndirty=\(String(describing: server.dirtyState[Self.docId]))"
     }
 
-    static func png(width: Int = 40, height: Int = 30) throws -> Data {
+    nonisolated static func png(width: Int = 40, height: Int = 30) throws -> Data {
         let context = try #require(CGContext(
             data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
             space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
@@ -151,7 +151,7 @@ struct IntegerParameterTests {
 
     // MARK: - Scenario: non-finite, fractional and out-of-Int values
 
-    static let invalidNumbers: [Double] = [
+    nonisolated static let invalidNumbers: [Double] = [
         .nan, .infinity, -.infinity,
         1e300, -1e300,
         9_223_372_036_854_775_808,   // 2^63: one past Int.max
@@ -330,7 +330,7 @@ struct IntegerParameterTests {
         }
     }
 
-    static let emuParameters: [(tool: String, key: String, isExtent: Bool)] = [
+    nonisolated static let emuParameters: [(tool: String, key: String, isExtent: Bool)] = [
         ("insert_image", "x", false), ("insert_image", "y", false),
         ("insert_image", "width", true), ("insert_image", "height", true),
         ("insert_table", "x", false), ("insert_table", "y", false),
@@ -387,7 +387,7 @@ struct IntegerParameterTests {
 
     // MARK: - Scenario: the values arrive as JSON
 
-    static let oversizedJSONNumbers = ["1e300", "-1e300", "9223372036854775808", "-9223372036854775809", "0.5"]
+    nonisolated static let oversizedJSONNumbers = ["1e300", "-1e300", "9223372036854775808", "-9223372036854775809", "0.5"]
 
     @Test(arguments: oversizedJSONNumbers)
     func `A JSON number that does not fit Int is an isError result, not a crash`(number: String) async throws {

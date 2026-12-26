@@ -6,6 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- MCP 2026-07-28, next to the older versions.
+
+### Changed
+
+- **macOS 15 is required**, because swift-sdk 1.0 needs it. 0.5.0 is the last version for macOS 14.
+- An idle server no longer wakes up. It used to look for input every 10 ms, once for each open client session.
+- swift-sdk 1.x through [che-mcp-kit-swift](https://github.com/PsychQuant/che-mcp-kit-swift), and Swift 6 language mode. Building needs Swift 6.2.3.
+- ooxml-swift 3.22.0.
+
+### Fixed
+
+- Two requests at the same time can no longer change a presentation together: they run one after the other.
+
 ## [0.5.0] - 2026-09-25
 
 ### Added

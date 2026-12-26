@@ -1,13 +1,13 @@
 import Testing
 import Foundation
-import MCP
+import CheMCPKit
 import PPTXSwift
 @testable import ChePPTXMCP
 
 /// PsychQuant/che-pptx-mcp#6: every tool that adds an element allocates its
 /// id above the largest id anywhere in the slide's shape tree — group
 /// children included — and reports overflow as an error instead of trapping.
-struct ElementIdAllocationTests {
+@MainActor struct ElementIdAllocationTests {
     let server: PPTXMCPServer
 
     init() async throws {
@@ -25,7 +25,7 @@ struct ElementIdAllocationTests {
     }
 
     /// The two tools named in #6, with arguments that insert one element.
-    static let insertingTools: [(tool: String, args: [String: Value])] = [
+    nonisolated static let insertingTools: [(tool: String, args: [String: Value])] = [
         ("insert_text_shape", ["slide_index": .int(0), "text": .string("New"),
                                "x": .int(0), "y": .int(0), "width": .int(914400), "height": .int(914400)]),
         ("insert_table", ["slide_index": .int(0), "columns": .int(2), "rows": .int(2),
@@ -86,7 +86,7 @@ struct ElementIdAllocationTests {
     // MARK: - Review round 1, HIGH 1: ids stay inside ST_DrawingElementId
 
     /// Every tool that adds an element, with arguments that insert one.
-    static let allInsertingTools: [(tool: String, args: [String: Value])] = insertingTools + [
+    nonisolated static let allInsertingTools: [(tool: String, args: [String: Value])] = insertingTools + [
         ("insert_image", ["slide_index": .int(0), "base64": .string(IntegerParameterTests.pngBase64),
                           "file_name": .string("i.png")]),
         ("place_picture_at", ["slide_index": .int(0), "image_base64": .string(IntegerParameterTests.pngBase64),
@@ -94,7 +94,7 @@ struct ElementIdAllocationTests {
     ]
 
     /// `p:cNvPr/@id` is `ST_DrawingElementId`, an `xsd:unsignedInt`.
-    static let maxDrawingElementId = Int(UInt32.max)
+    nonisolated static let maxDrawingElementId = Int(UInt32.max)
 
     @Test(arguments: allInsertingTools)
     func `The last id below the unsignedInt limit is still allocated`(tool: String, args: [String: Value]) throws {
