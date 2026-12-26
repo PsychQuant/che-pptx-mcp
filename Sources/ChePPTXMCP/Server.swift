@@ -11,7 +11,7 @@ final class PPTXMCPServer {
     /// Single source of truth for the server's self-reported version.
     /// MUST equal the release tag (scripts/release.sh enforces this — #1,
     /// aligned with che-pdf-mcp#3 convention). Bump when releasing.
-    static let serverVersion = "0.5.0"
+    static let serverVersion = "0.6.0"
 
     private let server: Server
 
