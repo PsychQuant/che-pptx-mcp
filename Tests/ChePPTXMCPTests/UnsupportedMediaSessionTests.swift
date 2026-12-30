@@ -1,13 +1,13 @@
 import Testing
 import Foundation
-import MCP
+import CheMCPKit
 import PPTXSwift
 @testable import ChePPTXMCP
 
 /// pptx-swift 0.4.0（PsychQuant/pptx-swift#5）起，含音訊、影片或換場音效的
 /// 簡報一律拒絕寫出。開檔當下就要讓呼叫端知道這份簡報存不了，而不是等到每一次
 /// autosave 或 save_presentation 失敗才發現。
-struct UnsupportedMediaSessionTests {
+@MainActor struct UnsupportedMediaSessionTests {
     let server: PPTXMCPServer
 
     init() async throws {

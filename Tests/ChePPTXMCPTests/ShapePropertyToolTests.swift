@@ -3,7 +3,7 @@ import Foundation
 import CoreGraphics
 import ImageIO
 import UniformTypeIdentifiers
-import MCP
+import CheMCPKit
 import PPTXSwift
 @testable import ChePPTXMCP
 
@@ -19,7 +19,7 @@ import PPTXSwift
 ///   綁定。
 /// - L5：`set_placeholder_geometry` 移動自訂路徑形狀後，存檔的檔案仍保有路徑。
 @Suite(.serialized)
-struct ShapePropertyToolTests {
+@MainActor struct ShapePropertyToolTests {
     let server: PPTXMCPServer
 
     init() async throws {

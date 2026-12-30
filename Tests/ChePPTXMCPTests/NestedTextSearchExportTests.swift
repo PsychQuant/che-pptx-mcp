@@ -1,6 +1,6 @@
 import Testing
 import Foundation
-import MCP
+import CheMCPKit
 import PPTXSwift
 @testable import ChePPTXMCP
 
@@ -20,7 +20,7 @@ import PPTXSwift
 /// 連接線（`.connector`）：pptx-swift 0.6.0 的 `Connector` 沒有文字欄位（ECMA-376
 /// 的 `CT_Connector` 也沒有 `txBody`），所以沒有「連接線上的文字」可以搜尋；這裡
 /// 只確認連接線不會中斷走訪、不會產生多餘的結果。
-struct NestedTextSearchExportTests {
+@MainActor struct NestedTextSearchExportTests {
     let server: PPTXMCPServer
 
     init() async throws {
